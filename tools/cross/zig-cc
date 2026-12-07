@@ -1,0 +1,4 @@
+#!/bin/sh
+# zig as a Windows x86-64 cross compiler; drops a GNU ld option zig's linker does not take
+for a in "$@"; do shift; [ "$a" = "-Wl,--undefined=WinMain" ] || set -- "$@" "$a"; done
+exec "$(dirname "$0")/../../.venv/bin/python" -m ziglang cc -target x86_64-windows-gnu "$@"

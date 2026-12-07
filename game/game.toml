@@ -1,0 +1,905 @@
+# game.toml — Fantastic Dizzy (Codemasters, 1993). Mega Drive, US/EU retail.
+# 512 KB, flat $000000-$07FFFF, identity-mapped (no banks, no SRAM).
+#
+# ROM identity (verified against Sega Retro, 2026-11-27):
+#   CRC32 46447E7A
+#   MD5   2B3655B2935C727EE6400721FB5B4451
+#   SHA-1 B320174D3B43F30B477818A27B4DA30462A52003
+#   Header: generic "SEGA MEGA DRIVE (C)SEGA 1991.MAR", serial GM 00000000-00,
+#   region byte 'E' (same ROM sold in US and Europe).
+#
+# Vectors (from $000000):
+#   SSP   $FFFFFFFC   (reset; the init code reloads it with lea $FFFC.w,a7)
+#   Entry $000200     (standard Sega init block, then bra $0002FA)
+#   H-int $000D46     (addq.w #1,$FF8006 ; rte)
+#   V-int $000D4C     (counters at $FF8000/$FF8002; optional RAM-pointer
+#                      callback: if $FF800C != 0, jsr ($FF8008))
+#
+# No community disassembly exists. Discovery is the recompiler's heuristic
+# (vector seeds + BSR/JSR/RTS walk) plus runtime evidence, following the RKA
+# method (see analysis/notes). Code also runs from WORK RAM: boot unpacks the
+# Imploder ("IMP!") block at ROM $068128 to $FF0100 and calls it. RAM code is
+# executed by the runner's interpreter from live WRAM; it is not in this ROM
+# image and is not statically recompiled (yet).
+
+[game]
+output_prefix = "dizzy"
+# Konami-style PC-indexed tables are common in hand-written 68K; keep the
+# validator-gated auto-walk on, as RKA does.
+jump_table_autodiscovery = true
+# Pointer-table targets the walker cannot see (PC-indexed long tables and the
+# room-trigger records). Regenerate with tools/gen_discovery.py.
+discovery_files = ["dizzy.discovery.toml"]
+
+[ram_layout]
+game_mode      = 0xFFFFD172   # sound-driver stop flag: $00 while playing, $FF with inventory/pause open.
+                              # Used only to gate widescreen (and in diagnostics); save_resume_pc is unset.
+vint_runcount  = 0xFFFF8000   # word incremented at the top of V-int ($000D50)
+vint_routine   = 0x000000     # no Sonic-style routine byte
+plc_pending    = 0x000000     # no Sonic PLC system
+initial_ssp    = 0xFFFFFFFC   # reset SSP and lea $FFFC.w,a7 at $000304 (LOAD-BEARING)
+vbla_stack     = 0xFFFFFFFC   # V-int runs on the same supervisor stack
+intr_stack     = 0xFFFFFFFC
+player_object  = 0x000000     # unknown yet (cosmetic)
+level_modes    = []
+
+[functions]
+# Entry, H-int and V-int, plus the routines reset calls directly.
+extra = [0x000200, 0x0002FA, 0x000500, 0x000D46, 0x000D4C]
+
+# 16:9 opt-in (M7). Which frames widen is decided by the adapter
+# (dizzy_ws_frame_eligible): the game must be waiting in the gameplay V-int loop
+# ($500, or room setup $1ED2) and the room must be wide enough. No RAM-byte gate:
+# $FFD172 is a sound flag and $FF838A is a tutorial-hint counter that drops to 0
+# while hints show, which caused bars at the start and on the first key.
+[widescreen]
+capable            = true
+max_extra_cells    = 6        # sprite X (+128) must stay < 512; 6 cells = 48 px
+
+# Enhancement hooks (game/dizzy_enh.c): observe-only unless enhancements.ini enables them.
+[[widescreen_site]]
+addr = 0x000ACE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00050A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0013B2
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0014AA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0017C0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x002A2A
+kind = "game_hook"
+# In-game pages (game/dizzy_menu.c): pause $1231E, inventory content $56D2/$57BA/$5532/
+# $5772, inventory close $53B6, the ending $98BA, the title $14506/$15020 and $5CC (restart).
+[[widescreen_site]]
+addr = 0x01231E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004052
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000FBE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000E78
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00335A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x001EAC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00480E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00088A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x014506
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0056D2
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0057BA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005532
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005772
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0053B6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0098BA
+kind = "game_hook"
+# Randomizer (game/dizzy_rando.c): new-game start position ($4C0) and Dizzy's door key
+# handler ($9C70, replaced in room 1 to open the hut from outside).
+[[widescreen_site]]
+addr = 0x0004C0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009C70
+kind = "game_hook"
+# Inventory pad check ($5398): C asks "warp home?" in randomizer games (game/dizzy_rando.c).
+[[widescreen_site]]
+addr = 0x005398
+kind = "game_hook"
+# Room 1 routine end ($5E72): draw Dizzy's hut door from outside (randomizer: locked hut).
+[[widescreen_site]]
+addr = 0x005E72
+kind = "game_hook"
+# Co-op sound: the sound driver's song ($739A4) and sound-effect ($739A8) entries.
+[[widescreen_site]]
+addr = 0x0739A4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0739A8
+kind = "game_hook"
+# Message text (randomizer): $5930 notes which message opens (d0 = id); $58CC (its text
+# drawing) gets the randomizer's own text, written over the unpacked bank at $FFFF6000.
+[[widescreen_site]]
+addr = 0x005930
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0058CC
+kind = "game_hook"
+# End of the room sprite-set loader ($1EE2): room 1 also loads the hut door frames.
+[[widescreen_site]]
+addr = 0x001F32
+kind = "game_hook"
+# Starting lives ($DB0 sets $8148 = 2) and the partner Dizzy capture in co-op ($153C,
+# after Dizzy is drawn).
+[[widescreen_site]]
+addr = 0x000DB6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00153C
+kind = "game_hook"
+
+# Rain and falling drops ($4930 / $49B2): the random X is spread over the wide view (dizzy_spec.c).
+[[widescreen_site]]
+addr = 0x004996
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0049C6
+kind = "game_hook"
+# BEGIN GENERATED-WS (tools/gen_widescreen.py) -- do not edit by hand
+[[widescreen_site]]
+addr = 0x000500
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000898
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0008B0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0008EE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000908
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000BA0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000E18
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000E84
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000E8E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x000E92
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x001A5E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x001CC6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x001CCC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x001ED2
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x002B40
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x002B46
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0033DA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0033EA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0033F4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0033F8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003788
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00378E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0037D8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0037DE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003900
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003906
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003986
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00398C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0039F8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003A6E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003A76
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003FCA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x003FE8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0041BA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0041C8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004BEE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004BF4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004CD8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004CDE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005352
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005370
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00581E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0059A4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0059F0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005AE6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005AF8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D02
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D08
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D32
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D38
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D54
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D5A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D80
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005D86
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005E88
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005E8E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006036
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00603C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0062C4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0062CA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006326
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00632C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006826
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00682C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00686A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006870
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006A50
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006A56
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006BFE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006C04
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006EB6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006EBC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006FC4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x006FCA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007014
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00701A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0070F4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0070FA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0071C6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0071CC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007234
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00723A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007376
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00737C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0073AA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0073B0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007458
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00745E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0075C6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0075CC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0075F6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0075FC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007642
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007648
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007774
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00777A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0077AA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0077B0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007A2A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007A32
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007A66
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007A6C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007BD4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007BDA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007CD2
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007CD8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007D2C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007D32
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007DE0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007DE6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007E3E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007E44
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007EDE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007EE4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007F70
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007F76
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007FA4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007FAA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007FF8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x007FFE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008042
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008048
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00814C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008152
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0081EE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0081F4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00839C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0083A2
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00841E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008424
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0084B8
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0084BE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0084FC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008502
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008592
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008598
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0086DE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0086E4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00872A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008730
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0087DA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0087E0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008A6A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008A70
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008AE4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008AEA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008B8E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008B94
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008BE4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008BEA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008C1C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008C22
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008D16
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008D1C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008F88
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x008F8E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0090D0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0090D6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0093FA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009400
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0095CA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0095D0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009648
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00964E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009762
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009768
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0097FA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009800
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009820
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009826
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00988C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009892
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009982
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009988
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009A1E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x009A24
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AA30
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AA36
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AB58
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AB5E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AC00
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AC06
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00ACC4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00ACCA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AE8A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00AE90
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B0C6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B0CC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B21A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B220
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B336
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B33C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B456
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B45C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B70C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B712
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B870
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B876
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B9F0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00B9F6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BA5E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BA64
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BB10
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BB16
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BBDA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BBE0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BCE6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BCEC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00CB28
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00CBAE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00CC74
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00E1D6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00E268
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00F19C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01000E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0104B6
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0113C0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0115DE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x011E2E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012184
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01236C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0123C0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0123F0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0126DA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012770
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01293A
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012974
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0129CA
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012A90
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012B24
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012BD4
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x012FE0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01301E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x013056
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x013152
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0131AC
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x0134C0
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01510E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x015124
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01552E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x01577A
+kind = "game_hook"
+# END GENERATED-WS
+# Difficulty option: $489C is the game's one damage routine (d0 = damage, 16.16, added to $8138).
+[[widescreen_site]]
+addr = 0x00489C
+kind = "game_hook"
+

@@ -1,0 +1,27 @@
+# ROMs (user-supplied, never committed)
+*.bin
+*.md.rom
+rom/
+# Local toolchains, downloads, builds
+.venv/
+deps/
+build/
+generated/
+# Analysis databases / large runtime evidence dumps
+analysis/ghidra/*.gpr
+analysis/ghidra/*.rep/
+*.ecov
+*.tr
+dist/
+# Secrets and personal material (never committed)
+dizzy_api_openai
+*.key
+.env
+# Game pictures and third-party images
+test screenshots/
+fantastic-dizzy-world-genesis-map.webp
+# Python caches
+__pycache__/
+*.pyc
+# Development notes, tests and research tools (kept locally, not part of the repository)
+dev/
