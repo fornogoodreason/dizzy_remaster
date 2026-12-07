@@ -9,7 +9,7 @@
 # Batocera zip with rom/dizzy.bin inside: for your own machines only, never to be shared.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VER=1.0.0; WITH_ROM=0
+VER=1.0.1; WITH_ROM=0
 for a in "$@"; do case "$a" in --with-rom) WITH_ROM=1 ;; *) VER=$a ;; esac; done
 export PATH=$ROOT/.venv/bin:$PATH
 B=$ROOT/build/release

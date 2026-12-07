@@ -6,7 +6,7 @@
 # --with-rom also makes a "-personal" zip with rom/dizzy.bin inside: never to be shared.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VER=1.0.0; WITH_ROM=0
+VER=1.0.1; WITH_ROM=0
 for a in "$@"; do case "$a" in --with-rom) WITH_ROM=1 ;; *) VER=$a ;; esac; done
 export PATH=$ROOT/.venv/bin:$PATH
 python3 -c 'import sys' && "$ROOT/.venv/bin/python" -m ziglang version > /dev/null || { echo "zig missing: .venv/bin/pip install ziglang" >&2; exit 1; }

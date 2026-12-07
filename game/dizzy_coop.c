@@ -391,7 +391,7 @@ void dizzy_coop_lives_load(const uint8_t *in)           /* NULL: a save without 
 /* ---- a shove: the action button on top of another player ----
  * The player pressing B (action) while their Dizzy overlaps another one in the same room sends
  * that one flying away from them and leaves him dizzy, the way the leprechaun and other
- * creatures do ($6B30 / $6D40): a jump arc ($80A2 = 2 left / 3 right, $809A up), the fall
+ * creatures do ($6B30 / $6D40), timed with his action animation: a jump arc ($80A2 = 2 left / 3 right, $809A up), the fall
  * counter $80DA over $28 so the landing ($19B6) plays the dizzy animation and holds him for
  * $64 frames ($80DC). The request crosses in the victim's slot; his own game applies it. */
 static void shove_frame(void)
@@ -410,12 +410,13 @@ static void shove_frame(void)
         glue_poke16(0xFFFF80C4u, 0); glue_poke16(0xFFFF80C6u, 0xFFFF);   /* ($178A: restart the animation) */
         fprintf(stderr, "[coop] player %d is shoved to the %s\n", s_slot + 1, k > 0 ? "right" : "left");
     }
-    /* B pressed on top of somebody */
-    static uint16_t prev;
-    uint16_t pad = s_role == 2 ? ME->pad : genesis_sim_pad(0);
-    int press = (pad & 0x10u) && !(prev & 0x10u);
-    prev = pad;
-    if (press && getenv("DIZZY_COOP_TRACE")) fprintf(stderr, "[coop] player %d presses B (mode %u stamp %u)\n", s_slot + 1, (unsigned)ME->ghost.mode, (unsigned)ME->ghost.stamp);
+    /* B on top of somebody: at the moment the action animation reaches down, where the game
+       itself acts ($245A: phase $80AC = 2, animation frame 3, $82AC goes from 0 to $FF) */
+    static uint8_t prev_done;
+    uint8_t done = glue_peek16(0xFFFF80ACu) == 2 ? glue_peek8(0xFFFF82ACu) : 0;
+    int press = done && !prev_done;
+    prev_done = done;
+    if (press && getenv("DIZZY_COOP_TRACE")) fprintf(stderr, "[coop] player %d acts (mode %u)\n", s_slot + 1, (unsigned)ME->ghost.mode);
     if (!press || glue_peek16(0xFFFF80DCu) || glue_peek16(0xFFFF80B6u) || glue_peek16(0xFFFF8156u)) return;
     const CoopGhost *me = &ME->ghost;
     if (!me->stamp || me->mode != SCREEN_PLAY) return;
